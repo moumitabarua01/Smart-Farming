@@ -1,0 +1,221 @@
+{% extends 'farm/base.html' %}
+
+{% block title %}Irrigation Management - Smart Farm{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">💧 Irrigation Management</h1>
+    </div>
+    
+    <!-- System Control -->
+    <div class="card" style="margin-bottom: 2rem;">
+        <div class="card-header">
+            <h2 class="card-title">System Control</h2>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+            <!-- Deep Well Motor -->
+            <div style="padding: 1.5rem; background: #f8f9fa; border-radius: 12px; border-left: 4px solid #3498db;">
+                <h3 style="margin-bottom: 1rem; color: #2d5016;">Make irrigation</h3>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <span>Status:</span>
+                    <span class="status-badge status-{{ motor.status|lower }}">{{ motor.status }}</span>
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button onclick="toggleMotor()" class="btn btn-{% if motor.status == 'ON' %}danger{% else %}success{% endif %} btn-small">
+                        Turn {% if motor.status == 'ON' %}Off{% else %}On{% endif %}
+                    </button>
+                    <button onclick="setMotorAuto()" class="btn btn-info btn-small">Auto Mode</button>
+                </div>
+            </div>
+            
+            <!-- Water Level -->
+            <div style="padding: 1.5rem; background: #f8f9fa; border-radius: 12px; border-left: 4px solid #27ae60;">
+                <h3 style="margin-bottom: 1rem; color: #2d5016;">Water Level Sensor</h3>
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span>Current Level:</span>
+                        <strong>{{ water_level.current_level }}%</strong>
+                    </div>
+                    <div class="moisture-bar">
+                        <div class="moisture-fill {% if water_level.current_level < 30 %}low{% elif water_level.current_level < 60 %}medium{% endif %}" 
+                             style="width: {{ water_level.current_level }}%">
+                            {{ water_level.current_level }}%
+                        </div>
+                    </div>
+                </div>
+                <div style="color: #7f8c8d; font-size: 0.9rem;">
+                    Threshold: {{ water_level.threshold }}%
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Crop Plots Irrigation Control -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Crop Plots Irrigation Control</h2>
+        </div>
+        
+        {% if plots %}
+        <div class="plot-grid">
+            {% for plot in plots %}
+            <div class="plot-card">
+                <div class="plot-header">
+                    <div class="plot-name">{{ plot.name }}</div>
+                    <span class="status-badge status-auto">{{ plot.crop_type }}</span>
+                </div>
+                
+                <div style="margin: 1rem 0;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span>Area:</span>
+                        <strong>{{ plot.area }} m²</strong>
+                    </div>
+                    
+                    {% if plot.moisture_sensor %}
+                    <div style="margin-top: 1rem;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                            <span>Soil Moisture:</span>
+                            <strong>{{ plot.moisture_sensor.current_moisture }}%</strong>
+                        </div>
+                        <div class="moisture-bar">
+                            <div class="moisture-fill {% if plot.moisture_sensor.current_moisture < plot.moisture_sensor.threshold %}low{% elif plot.moisture_sensor.current_moisture < 60 %}medium{% endif %}" 
+                                 style="width: {{ plot.moisture_sensor.current_moisture }}%">
+                                {{ plot.moisture_sensor.current_moisture }}%
+                            </div>
+                        </div>
+                        <div style="color: #7f8c8d; font-size: 0.85rem; margin-top: 0.5rem;">
+                            Threshold: {{ plot.moisture_sensor.threshold }}%
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if plot.irrigation_valve %}
+                    <div style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <span><strong>Irrigation Valve:</strong></span>
+                            <span class="status-badge status-{{ plot.irrigation_valve.status|lower }}" id="valve-status-{{ plot.id }}">
+                                {{ plot.irrigation_valve.status }}
+                            </span>
+                        </div>
+                        {% if plot.irrigation_valve.is_automated %}
+                        <div style="color: #3498db; font-size: 0.85rem; margin-bottom: 0.5rem;">
+                            🤖 Automated Mode
+                        </div>
+                        {% endif %}
+                        {% if plot.irrigation_valve.last_activated %}
+                        <div style="color: #7f8c8d; font-size: 0.85rem;">
+                            Last activated: {{ plot.irrigation_valve.last_activated|timesince }} ago
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="action-buttons">
+                    <button onclick="toggleValve({{ plot.id }})" 
+                            class="btn btn-{% if plot.irrigation_valve.status == 'ON' %}danger{% else %}success{% endif %} btn-small"
+                            id="valve-btn-{{ plot.id }}">
+                        {% if plot.irrigation_valve.status == 'ON' %}Turn Off{% else %}Turn On{% endif %}
+                    </button>
+                    <button onclick="setAutoMode({{ plot.id }})" class="btn btn-info btn-small">Auto Mode</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="text-align: center; padding: 2rem; color: #7f8c8d;">
+            No crop plots configured yet. <a href="/admin/farm/cropplot/add/">Add a plot</a> to get started.
+        </p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function toggleValve(plotId) {
+    fetch(`/irrigation/toggle-valve/${plotId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const statusBadge = document.getElementById(`valve-status-${plotId}`);
+            const btn = document.getElementById(`valve-btn-${plotId}`);
+            
+            statusBadge.textContent = data.status;
+            statusBadge.className = `status-badge status-${data.status.toLowerCase()}`;
+            
+            if (data.status === 'ON') {
+                btn.textContent = 'Turn Off';
+                btn.className = 'btn btn-danger btn-small';
+            } else {
+                btn.textContent = 'Turn On';
+                btn.className = 'btn btn-success btn-small';
+            }
+            
+            alert(`Irrigation ${data.status} for ${data.plot_name}`);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error toggling valve');
+    });
+}
+
+function setAutoMode(plotId) {
+    fetch(`/irrigation/set-auto/${plotId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const statusBadge = document.getElementById(`valve-status-${plotId}`);
+            statusBadge.textContent = data.status;
+            statusBadge.className = `status-badge status-${data.status.toLowerCase()}`;
+            alert(`Auto mode enabled for ${data.plot_name}`);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error setting auto mode');
+    });
+}
+
+function toggleMotor() {
+    fetch('/irrigation/toggle-motor/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error toggling motor');
+    });
+}
+
+function setMotorAuto() {
+    alert('Auto mode for motor will be implemented');
+}
+</script>
+{% endblock %}
+

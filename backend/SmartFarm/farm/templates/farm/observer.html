@@ -1,0 +1,197 @@
+{% extends 'farm/base.html' %}
+
+{% block title %}Plant Observer - Smart Farm{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1 class="card-title">🌿 Plant Observer System</h1>
+    </div>
+    
+    <!-- Statistics -->
+    <div class="stats-grid">
+        <div class="stat-card green">
+            <div class="stat-label">Healthy Plants</div>
+            <div class="stat-value">{{ healthy_count }}</div>
+        </div>
+        <div class="stat-card orange">
+            <div class="stat-label">Disease Detected</div>
+            <div class="stat-value">{{ disease_count }}</div>
+        </div>
+        <div class="stat-card blue">
+            <div class="stat-label">Pest Infestations</div>
+            <div class="stat-value">{{ pest_count }}</div>
+        </div>
+        <div class="stat-card yellow">
+            <div class="stat-label">Nutrient Issues</div>
+            <div class="stat-value">{{ nutrient_count }}</div>
+        </div>
+    </div>
+    
+    <!-- Crop Plots Overview -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">📊 Crop Plots Status</h2>
+        </div>
+        
+        {% if plots %}
+        <div class="plot-grid">
+            {% for plot in plots %}
+            {% with latest_obs=plot.observations.first %}
+            <div class="plot-card">
+                <div class="plot-header">
+                    <div class="plot-name">{{ plot.name }}</div>
+                    {% if latest_obs %}
+                    <span class="status-badge 
+                        {% if latest_obs.status == 'HEALTHY' %}status-on
+                        {% elif latest_obs.status == 'DISEASE' %}status-danger
+                        {% elif latest_obs.status == 'PEST' %}status-warning
+                        {% else %}status-warning
+                        {% endif %}">
+                        {{ latest_obs.get_status_display }}
+                    </span>
+                    {% else %}
+                    <span class="status-badge status-on">No Data</span>
+                    {% endif %}
+                </div>
+                
+                <div style="margin: 1rem 0;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span>Crop Type:</span>
+                        <strong>{{ plot.crop_type }}</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span>Area:</span>
+                        <strong>{{ plot.area }} m²</strong>
+                    </div>
+                    
+                    {% if latest_obs %}
+                    <div style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px; border-left: 4px solid 
+                        {% if latest_obs.status == 'HEALTHY' %}#27ae60
+                        {% elif latest_obs.status == 'DISEASE' %}#e74c3c
+                        {% elif latest_obs.status == 'PEST' %}#f39c12
+                        {% else %}#3498db
+                        {% endif %};">
+                        <div style="font-weight: bold; margin-bottom: 0.5rem;">Latest Observation:</div>
+                        {% if latest_obs.issue_description %}
+                        <p style="color: #555; font-size: 0.9rem; margin-bottom: 0.5rem;">
+                            {{ latest_obs.issue_description|truncatewords:15 }}
+                        </p>
+                        {% endif %}
+                        {% if latest_obs.recommendation %}
+                        <p style="color: #27ae60; font-size: 0.85rem; font-style: italic;">
+                            💡 {{ latest_obs.recommendation|truncatewords:10 }}
+                        </p>
+                        {% endif %}
+                        <small style="color: #7f8c8d;">{{ latest_obs.detected_at|timesince }} ago</small>
+                    </div>
+                    {% else %}
+                    <div style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px; text-align: center; color: #7f8c8d;">
+                        No observations yet
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endwith %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="text-align: center; padding: 2rem; color: #7f8c8d;">
+            No crop plots configured yet. <a href="/admin/farm/cropplot/add/">Add a plot</a> to get started.
+        </p>
+        {% endif %}
+    </div>
+    
+    <!-- Recent Observations -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">🔍 Recent Observations</h2>
+        </div>
+        
+        {% if observations %}
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+            {% for observation in observations %}
+            <div style="padding: 1.5rem; background: #f8f9fa; border-radius: 12px; border-left: 4px solid 
+                {% if observation.status == 'HEALTHY' %}#27ae60
+                {% elif observation.status == 'DISEASE' %}#e74c3c
+                {% elif observation.status == 'PEST' %}#f39c12
+                {% else %}#3498db
+                {% endif %};">
+                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                            <strong style="font-size: 1.1rem;">{{ observation.plot.name }}</strong>
+                            <span class="status-badge 
+                                {% if observation.status == 'HEALTHY' %}status-on
+                                {% elif observation.status == 'DISEASE' %}status-danger
+                                {% elif observation.status == 'PEST' %}status-warning
+                                {% else %}status-warning
+                                {% endif %}">
+                                {{ observation.get_status_display }}
+                            </span>
+                        </div>
+                        <div style="color: #7f8c8d; font-size: 0.9rem;">
+                            {{ observation.plot.crop_type }} • {{ observation.detected_at|date:"M d, Y H:i" }}
+                        </div>
+                    </div>
+                    {% if observation.is_resolved %}
+                    <span class="status-badge status-on">Resolved</span>
+                    {% else %}
+                    <span class="status-badge status-warning">Active</span>
+                    {% endif %}
+                </div>
+                
+                {% if observation.issue_description %}
+                <div style="margin-bottom: 1rem;">
+                    <strong style="color: #2d5016;">Issue Description:</strong>
+                    <p style="color: #555; margin-top: 0.5rem; line-height: 1.6;">
+                        {{ observation.issue_description }}
+                    </p>
+                </div>
+                {% endif %}
+                
+                {% if observation.recommendation %}
+                <div style="padding: 1rem; background: white; border-radius: 8px; border-left: 3px solid #27ae60;">
+                    <strong style="color: #27ae60;">💡 Recommendation:</strong>
+                    <p style="color: #555; margin-top: 0.5rem; line-height: 1.6;">
+                        {{ observation.recommendation }}
+                    </p>
+                </div>
+                {% endif %}
+                
+                {% if observation.image_url %}
+                <div style="margin-top: 1rem;">
+                    <img src="{{ observation.image_url }}" alt="Observation Image" 
+                         style="max-width: 100%; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="text-align: center; padding: 2rem; color: #7f8c8d;">
+            No observations recorded yet. The AI monitoring system will detect and report issues automatically.
+        </p>
+        {% endif %}
+    </div>
+    
+    <!-- AI System Info -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">🤖 AI Monitoring System</h2>
+        </div>
+        
+        <div style="padding: 1.5rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 12px;">
+            <h3 style="margin-bottom: 1rem;">How It Works</h3>
+            <ul style="line-height: 2; list-style: none; padding: 0;">
+                <li>📷 <strong>CCTV Cameras:</strong> Strategically installed across the farm capture high-resolution images</li>
+                <li>🧠 <strong>AI Processing:</strong> Machine learning algorithms analyze images for diseases, pests, and nutrient deficiencies</li>
+                <li>🔔 <strong>Real-time Alerts:</strong> Immediate notifications when issues are detected</li>
+                <li>💡 <strong>Smart Recommendations:</strong> Actionable advice for treatment and prevention</li>
+                <li>📈 <strong>Continuous Learning:</strong> System improves accuracy over time with new data</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
