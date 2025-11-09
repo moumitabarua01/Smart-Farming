@@ -1,0 +1,10 @@
+# ESP32 build files
+.pio/
+.vscode/
+*.bin
+*.elf
+*.hex
+*.map
+*.log
+.DS_Store
+

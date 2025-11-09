@@ -1,0 +1,21 @@
+# AI Model files
+*.h5
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.onnx
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.ipynb_checkpoints/
+*.log
+.DS_Store
+
